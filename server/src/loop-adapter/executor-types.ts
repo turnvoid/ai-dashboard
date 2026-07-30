@@ -37,6 +37,12 @@ export interface StorageAdapter {
   readDataFileText(dashId: string, versionId: string): string | null
   /** 存截图 */
   writeShot(dashId: string, name: string, dataUrl: string): string
+  /** 写任意产物文件到版本目录（运行态版本用：data-block.txt / graph-state.json / index.html 等） */
+  writeArtifact(dashId: string, versionId: string, fileName: string, content: string): void
+  /** 读版本目录下的产物文件；不存在返回 null */
+  readArtifact(dashId: string, versionId: string, fileName: string): string | null
+  /** 删除单个版本目录（运行态版本 commit/失败后清理） */
+  removeVersionDir(dashId: string, versionId: string): void
   /** 发 SSE 事件 */
   emit(dashId: string, type: string, payload: unknown): void
   /** 存会话快照 */

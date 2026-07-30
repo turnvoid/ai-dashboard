@@ -288,6 +288,35 @@ export class Store {
     }
   }
 
+  /* ---------- 通用产物文件（运行态版本用：data-block.txt / graph-state.json 等）
+   * 复用版本目录布局 previews/<dashId>/<versionId>/<fileName>，与 index.html / data.json 同级。
+   * removeDashboardFiles 删整棵 previews/<dashId>/ 子树会自动带走，无需单独登记清理。
+   * 见 docs/GraphState-memory-design.md §4（产物层：Memory 只存 ref，本体在 Artifacts 层）。
+   */
+
+  /** 写任意产物文件到版本目录（目录不存在自动创建）。content 为文本 */
+  writeArtifact(dashId: string, versionId: string, fileName: string, content: string): void {
+    const dir = this.previewDir(dashId, versionId)
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, fileName), content, 'utf8')
+  }
+
+  /** 读版本目录下的产物文件；不存在返回 null（与 readPreview/readDataFileText 同模式） */
+  readArtifact(dashId: string, versionId: string, fileName: string): string | null {
+    try {
+      return fs.readFileSync(path.join(this.previewDir(dashId, versionId), fileName), 'utf8')
+    } catch {
+      return null
+    }
+  }
+
+  /** 删除单个版本目录（运行态版本 commit/失败后清理，防磁盘膨胀）。
+   *  与 removeDashboardFiles（删整棵 dashId 子树）不同：这里只删 previews/<dashId>/<versionId>/。
+   *  force:true 容忍目录不存在（已被清理过/从未创建）。 */
+  removeVersionDir(dashId: string, versionId: string): void {
+    fs.rmSync(this.previewDir(dashId, versionId), { recursive: true, force: true })
+  }
+
   /* ---------- 删除大屏 ---------- */
 
   removeDashboardFiles(dashId: string): void {

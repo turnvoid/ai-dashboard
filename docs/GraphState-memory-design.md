@@ -1,6 +1,6 @@
 # GraphState Memory 设计文档
 
-> 状态：设计稿，待评审
+> 状态：设计稿，待评审（续跑落地部分已实现，见末尾"附录：续跑落地"）
 > 背景：取数与 Coder 对接不上、Coder 常硬编码。根因是"无 memory 机制 + 纯参数透传"，
 > 决策散落丢失。本设计引入 GraphState 作为 Loop Engine 的记忆层，统一承载流程图状态与决策。
 
@@ -169,12 +169,16 @@ type NodeId = string
 ### 3.3 与现有载体的关系
 
 ```ts
-/** Version 扩展：内嵌 memory */
+/** Version 扩展：内嵌 memory（已实现，见附录 A.5） */
 interface Version {
   // ...现有字段不变
   html, screenshotUrl, dataSourcesUsed, published, isCurrent...
-  /** 新增：该版本的完整图状态快照（commit 时从 run.graphState freeze） */
-  memory?: GraphState
+  /**
+   * 该版本的完整图状态快照（commit 时从引擎 GraphState freeze）。
+   * 形态 = VersionGraphMemory（去 guards 函数、output 完整保留、refs 存文件名引用）。
+   * Loop 流程图 Tab 无运行态时读当前版本 memory，展示完整决策内容。
+   */
+  memory?: VersionGraphMemory
 }
 
 /** ActiveRun 扩展：未提交运行态 */
@@ -448,3 +452,80 @@ interface PendingRun {
 3. **旧 session.json 兼容**：已有 session 文件没有 graphState 字段，需迁移逻辑或容错（graphState 缺失时按旧逻辑兜底）。
 4. **回灌文本块**：是否需要一个 `buildMemoryBlock(graphState)` 统一函数，各 callCoder* 调用？
    倾向是，避免每个调用点重复拼装。
+5. **~~definition 的 guards 函数如何序列化？~~（已解决，见附录 A）**
+
+---
+
+## 附录 A：续跑落地（已实现）
+
+> 落地范围：进程重启后，未完成的 Loop 流程可在用户下次操作时从断点续跑。
+> 严格遵循本文档三条铁律（产物与记忆分离 / 与 Stage 解耦 / 不管版本）。
+> 代码：`server/src/loop-adapter/adapter.ts`（persistRuntime / restoreEngine / clearRuntimeVersion）、
+> `server/src/store.ts`（writeArtifact / readArtifact / removeVersionDir）。
+
+### A.1 运行态版本（未提交运行态的载体）
+
+复用 `previews/<dashId>/<versionId>/` 目录布局，引入"运行态版本"（verId 形如 `run-<ts>`）：
+
+```
+previews/<dashId>/run-<ts>/
+  index.html        ← 运行中 HTML（coder/repair 每次 done 覆盖写）
+  data-block.txt    ← fetch 的 dataBlock 全文（产物本体）
+  data.json         ← fetch 的 dataFile 全文
+  graph-state.json  ← SerializableGraphState（运行态记忆快照，refs 存文件名引用）
+```
+
+session 只存一个指针 `runtimeVersionId` + 续跑上下文 `runtimeCtx`（flow/hasImage/hasFetch/pendingText）。
+**运行态版本绝不进 `versions[]` 数组**（防止污染 isCurrent/发布/导出），只是磁盘临时目录靠指针引用。
+
+### A.2 guards 序列化问题的明确答案（解决第九节第 5 点）
+
+`GraphState.definition.guards` 是函数，不可 JSON 序列化。本设计的答案：
+
+- **磁盘上 definition 只存结构**（nodes/edges + guard 名字符串，如 `'isPassed'`），**不存 guards 函数**。
+- **恢复时由 adapter 重挂活引用**：`restoreEngine` 按 `runtimeCtx.flow` 调 `selectCreateFlow()`/`editFlow()`
+  生成带 guards **函数**的 definition，把磁盘读出的 nodes/edges 覆盖其结构部分，guards 用代码活引用。
+- guards 永远是函数引用，无"序列化-反序列化"步骤，自然无序列化问题。
+- 这符合 `loop-engine-design.md §5.3`（"适配层读当前版本 graphState，发 restore 事件"）和
+  `engine.test.ts` 的 restore 用例（手写内联 definition，印证"恢复时重挂"是引擎预期用法）。
+
+### A.3 三条生死线（实现纪律，破任一条即 P0 破坏正常流程）
+
+1. **persistRuntime 绝不回写 live refs**：只读 `cloneGraphState` 副本、写文件、设指针；
+   refs 落盘转文件名引用，restore 时再回填全文。执行器读的是引擎 live refs 全文，落盘不能污染它。
+   （破此线 → check↔repair 循环读到文件名崩溃，handleCommit 把文件名当 HTML 写进正式版本。）
+2. **persistRuntime 落盘失败不设指针**：内部 try/catch，失败就不设 `runtimeVersionId`
+   （宁可不可恢复，不能指针与文件不一致。safeNotify 是同步 try/catch 不重抛，async reject 不会被它捕获。）
+3. **所有终态清指针 + 删目录**：commit / failed（handleFatalError）/ rollback 三处都调 clearRuntimeVersion，
+   防 failed/blocked 路径残留指针误触发续跑，并解决磁盘膨胀（老 pendingRun 是 JSON 覆盖无累积，目录会累积）。
+
+### A.4 续跑触发点全覆盖
+
+恢复入口在三个用户操作处（不只 handleMessage）：
+- `handleMessage`（发文字消息）：判断放在排队判断**之后**（防 running 时抢占排队）
+- `answerClarification`（答澄清卡）：patchNode **之前** restore（重启后 this.engine=null 会静默失效）
+- `chooseOption`（选 option）：同上
+
+引擎的 `handleEvent({kind:'restore'})` 按 graphState.awaiting/current 自动决定 suspended（等用户操作）还是 running（自动续跑硬中断）。
+
+### A.5 版本级 memory（§3.3 Version.memory 已落地）
+
+> 目的：让 Loop 流程图 Tab 在**非运行态**（任务已完成、查看历史版本）也能展示**完整决策内容**，
+> 而非脱敏摘要。commit 时把完整 GraphState freeze 进版本，Loop Tab 读当前版本 memory 渲染。
+
+**数据流：**
+- **commit**（`handleCommit`）：`memory = serializeGraphState(gs)`，嵌入 Version 对象 + 写 `previews/<id>/<verId>/graph-state.json`（与 index.html/data.json 同级）。
+- **rollback**（`rollback`）：复制源版本 memory 到新版本（readArtifact → writeArtifact），保持"回退=生成新节点、历史不删"语义。
+- **前端 Loop Tab**（`ExecutionPanel` + `LoopGraphPanel`）：
+  - graph 源切换：`session.graph`（运行态，优先）→ 当前版本 memory 派生（兜底）
+  - memory 优先：节点详情优先渲染 `memory.nodes[id].output`（完整决策全文），无 memory 时兜底脱敏 summary
+
+**memory 形态 = `VersionGraphMemory`（复用续跑的 SerializableGraphState）：**
+- output 完整保留（需求理解全文/精读清单/模块明细/问题清单等）→ 给 Loop Tab 展示
+- refs 转 'index.html' 文件名引用（产物本体不进 memory，已在同目录文件里）
+- definition 去 guards 函数（不可序列化，见 A.2）
+
+**契约优先**：`VersionGraphMemory` 唯一定义在 `client/src/types/index.ts`，server `wire.ts` re-export，
+`flow-definition.ts` 的 `SerializableGraphState = VersionGraphMemory`（别名，续跑与版本 memory 共用同一形态）。
+
+**旧版本兼容**：旧版本无 memory 字段（undefined），Loop Tab 兜底显示脱敏 summary，不报错。

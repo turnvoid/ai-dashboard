@@ -7,6 +7,43 @@
  * 节点产出（NodeOutput）的形态约定（业务层，引擎不解释）见各执行器。
  */
 import type { FlowDefinition, ResumeTable, GraphState } from '../../../loop-engine/src'
+// 契约优先：memory 的可序列化形态唯一定义在 client/src/types，server 原样引用（见 CLAUDE.md 契约铁律）
+import type { VersionGraphMemory } from '../wire'
+
+/* ============================== 续跑持久化类型 ============================== */
+
+/**
+ * GraphState 的磁盘可序列化形态（见 docs/GraphState-memory-design.md §3）。
+ *
+ * definition 只存结构（nodes/edges + guard 名字符串），**不含 guards 函数** ——
+ * 函数无法 JSON 序列化，恢复时由 adapter 用代码里的 selectCreateFlow()/editFlow()
+ * 重挂活引用（这是设计文档遗留的 guards 序列化空白的明确答案）。
+ *
+ * nodes.refs 存**文件名引用**（如 'index.html'），不存产物本体 —— 遵循"产物与记忆分离"铁律。
+ * 产物本体（html/dataBlock/dataFile 全文）在运行态版本目录的独立文件里，restore 时按 ref 回填内存。
+ *
+ * 同时也是版本 memory（Version.memory）的载体形态，与 client 端 VersionGraphMemory 同构。
+ */
+export type SerializableGraphState = VersionGraphMemory
+
+/**
+ * 续跑上下文：重建引擎执行器所需的最小参数。
+ *
+ * 大部分执行器构造依赖从 graphState 上下文读（inputText 优先读 planner.output.text 等），
+ * 但 hasImage/hasFetch 无法从 graphState 反推（它们决定走哪条流程定义），存在这里供 restoreEngine 还原。
+ */
+export interface RuntimeContext {
+  /** 流程类型：决定 restoreEngine 用哪套 definition + resume 表 */
+  flow: 'create' | 'edit'
+  /** 有无参考图（决定 planner/coder 是否带图，create 流程用） */
+  hasImage: boolean
+  /** 有无启用的数据源（决定 create 流程走 7 节点带 fetch 还是 6 节点无 fetch） */
+  hasFetch: boolean
+  /** 用户需求文本（planner 节点重跑时的兜底输入，优先读 graphState.planner.output.text） */
+  pendingText: string
+  /** 用户附件（planner 节点重跑时的兜底输入） */
+  pendingAttachments: string[]
+}
 
 /* ============================== 节点 id 常量 ============================== */
 

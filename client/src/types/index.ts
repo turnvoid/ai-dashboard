@@ -81,6 +81,36 @@ export interface Version {
   publicUrl?: string
   /** 本版本生成时用到的数据源明细（演示数据/无数据源时为 undefined） */
   dataSourcesUsed?: DataUseEntry[]
+  /**
+   * 版本流程图记忆（见 docs/GraphState-memory-design.md §3.3 Version.memory）。
+   *
+   * commit 时从引擎 GraphState freeze 的可序列化快照：
+   * - definition 只存结构（nodes/edges + guard 名），不含 guards 函数（不可序列化）
+   * - nodes.output 存**完整决策全文**（需求理解/精读清单/模块明细/问题清单等），供 Loop 流程图 Tab 展示
+   * - nodes.refs 存**文件名引用**（如 'index.html'），产物本体在版本目录文件里，不进 memory
+   *
+   * 无运行态流程时（任务已完成/查看历史版本），Loop 流程图 Tab 读当前版本的 memory 渲染。
+   * 旧版本无此字段（undefined），前端兜底显示 session.graph。
+   */
+  memory?: VersionGraphMemory
+}
+
+/**
+ * 版本流程图记忆（GraphState 的可序列化形态）。
+ * 与服务端 flow-definition.ts 的 SerializableGraphState 同构（契约单向流动：客户端定义，服务端引用）。
+ */
+export interface VersionGraphMemory {
+  /** 流程定义（去 guards 函数，只存结构） */
+  definition: {
+    nodes: Array<{ id: string; name: string }>
+    edges: Array<{ from: string; to: string; guard?: string }>
+  }
+  /** 各节点完整 output（决策全文）+ refs（文件名引用，非产物本体） */
+  nodes: Record<string, { status: string; output?: Record<string, unknown>; refs?: Record<string, string> }>
+  /** 流程指针 */
+  current: string | null
+  /** 挂起标记 */
+  awaiting: string | null
 }
 
 /* ==================== 运行状态（工作台全局状态机，UX §7.1） ==================== */

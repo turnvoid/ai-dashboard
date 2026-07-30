@@ -19,6 +19,7 @@ import VersionDrawer from './VersionDrawer.vue'
 import AppIcon from '../common/AppIcon.vue'
 import { useVersionDrawer } from './useVersionDrawer'
 import { emitLocateMessage } from './events'
+import type { GraphSnapshot, GraphNodeStatus, VersionGraphMemory } from '../../types'
 
 const session = useSessionStore()
 const chat = useChatStore()
@@ -27,6 +28,37 @@ const { versionDrawerOpen, closeVersionDrawer } = useVersionDrawer()
 /* 右栏视图 tab：执行过程（默认）/ Loop 流程（调试面板） */
 type PanelTab = 'stages' | 'graph'
 const activeTab = ref<PanelTab>('stages')
+
+/* ---------- Loop 流程图数据源切换 ----------
+ * 运行态优先：有 session.graph（流程正在跑/刚跑完）就用它（实时拓扑 + 脱敏摘要）。
+ * 版本 memory 兜底：无运行态时（任务已完成、看历史版本），从当前版本的 memory 派生 graph，
+ *   这样 Loop Tab 在"非运行态"也能展示完整流程图 + 完整决策内容。
+ * memory 始终传当前版本的（若存在），让 LoopGraphPanel 优先渲染完整 output 而非脱敏 summary。
+ */
+const currentVersion = computed(() => session.versions.find((v) => v.isCurrent) ?? session.versions[0] ?? null)
+const loopMemory = computed<VersionGraphMemory | null>(() => currentVersion.value?.memory ?? null)
+
+/** 从版本 memory 派生 GraphSnapshot（无运行态 graph 时兜底，让流程图能渲染拓扑 + current 指针） */
+const memoryDerivedGraph = computed<GraphSnapshot | null>(() => {
+  const m = loopMemory.value
+  if (!m) return null
+  // 流程结束时 pending 节点标 skipped（与后端 emitGraphState 同语义）
+  const finishExists = m.nodes['finish']?.status === 'done' || m.nodes['editFinish']?.status === 'done'
+  return {
+    nodes: m.definition.nodes.map((n) => {
+      const ns = m.nodes[n.id]
+      const raw = (ns?.status ?? 'pending') as GraphNodeStatus
+      const status: GraphNodeStatus = finishExists && raw === 'pending' ? 'skipped' : raw
+      return { id: n.id, name: n.name, status, summary: {} }
+    }),
+    edges: m.definition.edges.map((e) => ({ from: e.from, to: e.to, guard: e.guard })),
+    current: m.current,
+    awaiting: m.awaiting
+  }
+})
+
+/** Loop 流程图实际渲染用的 graph：运行态优先，版本 memory 兜底 */
+const loopGraph = computed<GraphSnapshot | null>(() => session.graph ?? memoryDerivedGraph.value)
 
 /* 状态行小圆点配色：生成中/协助中蓝色呼吸，等待澄清/卡点橙色，空闲灰 */
 const statusDotCls = computed(() => {
@@ -148,7 +180,7 @@ async function onRollback(versionId: string): Promise<void> {
     <!-- 滚动区：按 tab 切换「执行过程」阶段时间线 / 「Loop 流程」调试面板 -->
     <div class="flex-1 overflow-y-auto px-4 py-3">
       <template v-if="activeTab === 'graph'">
-        <LoopGraphPanel :graph="session.graph" />
+        <LoopGraphPanel :graph="loopGraph" :memory="loopMemory" />
       </template>
       <template v-else>
         <StageTimeline v-if="session.stages.length" :stages="session.stages" :issues="session.issues" :steps="session.steps" />

@@ -53,7 +53,17 @@ function fail(name, extra = '') {
 /* ---------- 子进程 ---------- */
 const children = []
 function startProc(name, cmd, args, env = {}) {
-  const p = spawn(cmd, args, {
+  // Windows 下 npm 装的 .bin/tsx 是 .cmd 垫片，spawn 直接跑会 ENOENT；
+  // 用 node 直接执行 tsx 的 JS 入口（dist/cli.mjs）绕开垫片。
+  // process.execPath 路径含空格（如 C:\Program Files\...）在 shell:false 下是安全的。
+  // 其他平台 tsx 是正常可执行文件，直接 spawn。
+  let realCmd = cmd, realArgs = args
+  if (process.platform === 'win32' && /\.bin[\\/]+tsx(\.cmd)?$/.test(cmd)) {
+    const tsxCli = path.join(SERVER_DIR, 'node_modules', 'tsx', 'dist', 'cli.mjs')
+    realCmd = process.execPath
+    realArgs = [tsxCli, ...args]
+  }
+  const p = spawn(realCmd, realArgs, {
     cwd: SERVER_DIR,
     env: { ...process.env, ...env },
     stdio: ['ignore', 'pipe', 'pipe']

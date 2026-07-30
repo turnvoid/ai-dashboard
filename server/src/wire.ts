@@ -44,7 +44,8 @@ export type {
   GraphSnapshot,
   GraphNodeSnapshot,
   GraphEdge,
-  GraphNodeStatus
+  GraphNodeStatus,
+  VersionGraphMemory
 } from '../../client/src/types/index'
 
 export type { ClientEventMap, WorkbenchSnapshot } from '../../client/src/api/client'

@@ -150,7 +150,9 @@ function hintForHttpError(status: number, snippet: string): string {
   } catch {
     /* 非 JSON 错误体 */
   }
-  if (/quota|insufficient|balance|欠费|额度/.test(code)) {
+  // 额度耗尽：优先级最高（火山方舟/阿里 MaaS 额度用完时可能返回 429 或 403，别误判成 Key 无效）
+  // 同时检查 code 和 message：服务商常把额度信息放 message（如 "exceeded the 5-hour usage quota"）
+  if (/quota|insufficient|balance|欠费|额度|exceeded.*quota|usage.*quota/.test(`${code} ${providerMsg.toLowerCase()}`)) {
     return '模型额度用完了，请到服务商控制台充值或调整额度设置'
   }
   if (/rate.?limit|too many|throttl/.test(code) || status === 429) {
