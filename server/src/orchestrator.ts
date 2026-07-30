@@ -55,6 +55,7 @@ import type {
   ModelSettings,
   PreviewResolution,
   ProblemMessage,
+  PublishConfig,
   RoleModelConfig,
   RunStatus,
   Stage,
@@ -551,6 +552,30 @@ export function saveSettings(s: ModelSettings): void {
   cachedSettings = normalizeSettings({ ...DEFAULT_SETTINGS, ...s })
   store.saveSettings(cachedSettings)
   capabilityCache = null
+}
+
+/* ------------------------------ 发布配置（云配置） ------------------------------ */
+
+const DEFAULT_PUBLISH_CONFIG: PublishConfig = { endpoint: '', accessKey: '', secretKey: '' }
+
+/** normalize：补全缺字段、强制字符串类型，避免脏文件导致后续发布流程异常 */
+function normalizePublishConfig(raw: PublishConfig): PublishConfig {
+  return {
+    endpoint: typeof raw.endpoint === 'string' ? raw.endpoint : '',
+    accessKey: typeof raw.accessKey === 'string' ? raw.accessKey : '',
+    secretKey: typeof raw.secretKey === 'string' ? raw.secretKey : ''
+  }
+}
+
+let cachedPublishConfig: PublishConfig = { ...DEFAULT_PUBLISH_CONFIG }
+
+export function getPublishConfig(): PublishConfig {
+  return { ...cachedPublishConfig }
+}
+
+export function savePublishConfig(c: PublishConfig): void {
+  cachedPublishConfig = normalizePublishConfig({ ...DEFAULT_PUBLISH_CONFIG, ...c })
+  store.savePublishConfig(cachedPublishConfig)
 }
 
 /** 能力协商（§4.2）：任务启动时探测一次，结果缓存到下次设置变更 */
@@ -3437,6 +3462,7 @@ export function syncAdapterSession(dashId: string, patch: {
   messages?: ChatMessage[]
   stages?: Stage[]
   versions?: Version[]
+  versionUrls?: Record<string, string>
   runStatus?: RunStatus
   blocker?: Blocker | null
   preview?: { state: 'empty' | 'building' | 'ready'; url: string | null }
@@ -3446,6 +3472,7 @@ export function syncAdapterSession(dashId: string, patch: {
   if (patch.messages !== undefined) rt.s.messages = patch.messages
   if (patch.stages !== undefined) rt.s.stages = patch.stages
   if (patch.versions !== undefined) rt.s.versions = patch.versions
+  if (patch.versionUrls !== undefined) rt.s.versionUrls = patch.versionUrls
   if (patch.runStatus !== undefined) rt.s.runStatus = patch.runStatus
   if (patch.blocker !== undefined) rt.s.blocker = patch.blocker
   if (patch.preview !== undefined) rt.s.preview = patch.preview
@@ -3655,6 +3682,9 @@ export function boot(): void {
   if (s) cachedSettings = normalizeSettings({ ...DEFAULT_SETTINGS, ...s })
   // 载入 MCP 数据源列表
   cachedDataSources = normalizeDataSources(store.loadDataSources() ?? [])
+  // 载入发布配置（云配置）
+  const pc = store.loadPublishConfig()
+  if (pc) cachedPublishConfig = normalizePublishConfig({ ...DEFAULT_PUBLISH_CONFIG, ...pc })
   // 初始化 loop-adapter 的设置缓存（供执行器构造时使用）
   initAdapterSettings(cachedSettings, cachedDataSources, templatesRoot)
   // 种入示例大屏（仅首次）

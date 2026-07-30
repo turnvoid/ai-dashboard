@@ -148,7 +148,9 @@ export class DashboardLoopAdapter {
     messages: ChatMessage[]
     stages: Stage[]
     versions: Version[]
+    versionUrls: Record<string, string>
     runStatus: RunStatus
+    preview: { state: 'empty' | 'building' | 'ready'; url: string | null }
   }
 
   constructor(dashId: string) {
@@ -159,7 +161,10 @@ export class DashboardLoopAdapter {
     this.templateAdapter = makeTemplateAdapter()
     // 从磁盘恢复 session（如有）
     const existing = this.storage.loadSession<typeof this.session>(dashId)
-    this.session = existing ?? { messages: [], stages: [], versions: [], runStatus: 'idle' }
+    this.session = existing ?? {
+      messages: [], stages: [], versions: [], versionUrls: {},
+      runStatus: 'idle', preview: { state: 'empty', url: null }
+    }
   }
 
   /** 持久化 session 到磁盘 + 同步到 orchestrator Runtime（供前端 enterDashboard 读） */
@@ -170,7 +175,9 @@ export class DashboardLoopAdapter {
       messages: this.session.messages,
       stages: this.session.stages,
       versions: this.session.versions,
-      runStatus: this.session.runStatus
+      versionUrls: this.session.versionUrls,
+      runStatus: this.session.runStatus,
+      preview: this.session.preview
     })
   }
 
@@ -648,10 +655,12 @@ export class DashboardLoopAdapter {
   private emitVersionAdded(version: Version, url: string): void {
     this.session.versions.forEach((v) => (v.isCurrent = false))
     this.session.versions.unshift(version)
+    this.session.versionUrls[version.id] = url
     this.storage.emit(this.dashId, 'versionAdded', { dashboardId: this.dashId, version })
     this.save()
   }
   private emitPreviewReady(versionId: string, url: string): void {
+    this.session.preview = { state: 'ready', url }
     this.storage.emit(this.dashId, 'previewReady', { dashboardId: this.dashId, versionId, url })
     this.save()
   }
