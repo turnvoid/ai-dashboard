@@ -21,6 +21,7 @@ import type {
   ModelSettings,
   PreviewResolution,
   ProbeResult,
+  PublishConfig,
   Version
 } from '../../types'
 import type {
@@ -329,6 +330,14 @@ export function createHttpClient(baseUrl: string): ClientApi {
           detail: null
         }
       }
+    },
+
+    // ---- 发布配置 ----
+    async getPublishConfig(): Promise<PublishConfig> {
+      return request<PublishConfig>('GET', '/api/v1/publish-config')
+    },
+    async savePublishConfig(config: PublishConfig): Promise<void> {
+      await request<void>('PUT', '/api/v1/publish-config', config)
     },
 
     // ---- 事件订阅 ----

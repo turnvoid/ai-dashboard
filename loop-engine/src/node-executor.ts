@@ -31,10 +31,10 @@ export interface NodeContext {
 /**
  * 执行结果。节点只产出，不参与路由：
  *   - done：返回产出（output/refs），下一个节点由引擎查 edges+guard 决定
- *   - suspend：返回 reason 存入 awaiting，恢复时查 ResumeTable
+ *   - suspend：返回 reason 存入 awaiting，恢复时查 ResumeTable；可选 payload 携带挂起相关数据
  *   - failed：返回错误，引擎置 blocked 态
  */
 export type NodeResult =
   | { kind: 'done'; output?: NodeOutput; refs?: Record<string, string> }
-  | { kind: 'suspend'; reason: string }
+  | { kind: 'suspend'; reason: string; payload?: Record<string, unknown> }
   | { kind: 'failed'; error: Error }

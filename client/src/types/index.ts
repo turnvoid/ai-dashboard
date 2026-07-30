@@ -428,6 +428,19 @@ export interface DataSourceProbeResult {
   detail: string | null
 }
 
+/**
+ * 发布配置（生成好的大屏要发布到哪个云上，需要先在这里填好云的接入信息）。
+ * 三个字段：endpoint 访问地址 / accessKey 访问密钥 ID / secretKey 访问密钥（界面默认打码）。
+ */
+export interface PublishConfig {
+  /** 对象存储 / 云服务的访问地址，如 "https://oss-cn-hangzhou.aliyuncs.com" */
+  endpoint: string
+  /** 访问密钥 ID（Access Key ID） */
+  accessKey: string
+  /** 访问密钥（Secret Access Key，界面默认打码显示） */
+  secretKey: string
+}
+
 /* ==================== 其它 ==================== */
 
 /** 回答澄清卡片时回传的答案 */

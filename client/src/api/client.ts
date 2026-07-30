@@ -21,6 +21,7 @@ import type {
   ModelSettings,
   PreviewResolution,
   ProbeResult,
+  PublishConfig,
   RunStatus,
   Stage,
   Version
@@ -142,6 +143,12 @@ export interface ClientApi {
   saveDataSources(list: McpDataSource[]): Promise<void>
   /** 测试数据源连接（真实探测；永不抛错，失败体现在 ok=false） */
   probeDataSource(source: McpDataSource): Promise<DataSourceProbeResult>
+
+  /* ---------- 发布配置（云配置，同步 REST 风格，不进 SSE 事件流） ---------- */
+  /** 读取发布配置（云配置） */
+  getPublishConfig(): Promise<PublishConfig>
+  /** 保存发布配置（云配置） */
+  savePublishConfig(config: PublishConfig): Promise<void>
 
   /* ---------- 事件订阅 ---------- */
   /**

@@ -31,8 +31,10 @@ export interface LoopConfig {
   executors: Record<NodeId, NodeExecutor>
   /** 流程完成时回调（业务实现"怎么存"，引擎决定"何时存"） */
   onCommit?: (graphState: GraphState) => Promise<void> | void
-  /** 节点完成时回调（可选，业务用于 UI 更新/事件发射） */
-  onNodeComplete?: (nodeId: NodeId, graphState: GraphState) => void
+  /** 节点完成时回调（可选，业务用于 UI 更新/事件发射）。suspendPayload 在挂起时携带执行器数据 */
+  onNodeComplete?: (nodeId: NodeId, graphState: GraphState, suspendPayload?: Record<string, unknown>) => void
+  /** 节点进度回调（可选，业务用于实时进展展示，如"正在编写页面…已生成 2340 字"） */
+  onProgress?: (nodeId: NodeId, detail: string) => void
   /** 单节点执行超时上限（毫秒）；默认 20 分钟。超时 abort 传给执行器的 signal */
   stepTimeoutMs?: number
 }
@@ -58,6 +60,19 @@ export class LoopEngine {
   /** 获取图状态快照（深拷贝，onCommit/回退时用；引擎未启动时返回 null） */
   getGraphState(): GraphState | null {
     return this.graphState ? cloneGraphState(this.graphState) : null
+  }
+
+  /**
+   * 更新某节点的 output/refs 字段（resume 前业务注入数据用，如澄清答案、清空数据块）。
+   * 直接写引擎内部 graphState（不是拷贝），resume 后执行器从 ctx.graphState 能读到。
+   * 仅在 suspended 态调用（resume 前注入）。
+   */
+  patchNode(nodeId: NodeId, patch: { output?: Record<string, unknown>; refs?: Record<string, string> }): void {
+    if (!this.graphState) return
+    const node = this.graphState.nodes[nodeId]
+    if (!node) return
+    if (patch.output) node.output = { ...node.output, ...patch.output }
+    if (patch.refs) node.refs = { ...node.refs, ...patch.refs }
   }
 
   /**
@@ -143,11 +158,15 @@ export class LoopEngine {
         case 'suspend':
           this.graphState.awaiting = result.reason
           this.state = 'suspended'
+          // suspend 也要通知业务层（发挂起卡片），携带 payload（如澄清问题）
+          this.config.onNodeComplete?.(nodeId, cloneGraphState(this.graphState), result.payload)
           return
 
         case 'failed':
           setNodeStatus(this.graphState, nodeId, 'failed')
           this.state = 'blocked'
+          // failed 也要通知业务层（发失败卡片）
+          this.config.onNodeComplete?.(nodeId, cloneGraphState(this.graphState))
           return
       }
     }
@@ -162,8 +181,8 @@ export class LoopEngine {
 
     const ctx: NodeContext = {
       graphState: this.graphState!,
-      report: (_detail: string) => {
-        /* 业务可订阅 progress 回调；此处保留扩展点 */
+      report: (detail: string) => {
+        this.config.onProgress?.(nodeId, detail)
       },
       signal: ctl.signal
     }

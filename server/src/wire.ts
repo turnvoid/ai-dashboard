@@ -29,6 +29,7 @@ export type {
   PreviewState,
   ProbeResult,
   ProblemMessage,
+  PublishConfig,
   RiskLevel,
   RoleModelConfig,
   RunStatus,

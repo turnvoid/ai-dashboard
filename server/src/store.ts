@@ -15,7 +15,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import type { ClientEventMap, McpDataSource, ModelSettings } from './wire'
+import type { ClientEventMap, McpDataSource, ModelSettings, PublishConfig } from './wire'
 
 export interface StoredEvent {
   seq: number

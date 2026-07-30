@@ -26,6 +26,7 @@ import * as gw from './gateway'
 import { listTools as mcpListTools, callTool as mcpCallTool, invalidateToolsCache, McpError } from './mcp'
 import { catalogCount, catalogText, findTemplate, keywordHint, loadTemplateCatalog, syncTemplates, templateImageDataUrl, templatesByType } from './templates'
 import { prompt } from './prompts'
+import { initAdapterSettings } from './loop-adapter/adapter'
 import {
   probeReplicaEnv,
   imageSize,
@@ -3427,6 +3428,29 @@ export function snapshotOf(rt: Runtime): WorkbenchSnapshot {
   }
 }
 
+/**
+ * 同步 adapter 的 session 数据到 orchestrator 的 Runtime（供 loop-adapter 调用）。
+ * adapter 管理 messages/stages/versions/runStatus，但前端读数据走 orchestrator（enterDashboard/snapshotOf），
+ * 需要此函数把 adapter 的状态同步进 orchestrator 的内存 Runtime。
+ */
+export function syncAdapterSession(dashId: string, patch: {
+  messages?: ChatMessage[]
+  stages?: Stage[]
+  versions?: Version[]
+  runStatus?: RunStatus
+  blocker?: Blocker | null
+  preview?: { state: 'empty' | 'building' | 'ready'; url: string | null }
+}): void {
+  const rt = sessions.get(dashId)
+  if (!rt) return
+  if (patch.messages !== undefined) rt.s.messages = patch.messages
+  if (patch.stages !== undefined) rt.s.stages = patch.stages
+  if (patch.versions !== undefined) rt.s.versions = patch.versions
+  if (patch.runStatus !== undefined) rt.s.runStatus = patch.runStatus
+  if (patch.blocker !== undefined) rt.s.blocker = patch.blocker
+  if (patch.preview !== undefined) rt.s.preview = patch.preview
+}
+
 /* ---------- 对外 API ---------- */
 
 export function listDashboards(): Dashboard[] {
@@ -3631,6 +3655,8 @@ export function boot(): void {
   if (s) cachedSettings = normalizeSettings({ ...DEFAULT_SETTINGS, ...s })
   // 载入 MCP 数据源列表
   cachedDataSources = normalizeDataSources(store.loadDataSources() ?? [])
+  // 初始化 loop-adapter 的设置缓存（供执行器构造时使用）
+  initAdapterSettings(cachedSettings, cachedDataSources, templatesRoot)
   // 种入示例大屏（仅首次）
   seedIfEmpty()
   // 恢复会话

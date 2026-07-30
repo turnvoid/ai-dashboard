@@ -22,6 +22,7 @@ import type {
   ModelSettings,
   PreviewResolution,
   ProbeResult,
+  PublishConfig,
   Version
 } from '../../types'
 import type {
@@ -80,6 +81,13 @@ const DEFAULT_DATA_SOURCES: McpDataSource[] = [
   }
 ]
 
+/** 默认发布配置（云配置，演示用空值，鼓励用户去填） */
+const DEFAULT_PUBLISH_CONFIG: PublishConfig = {
+  endpoint: '',
+  accessKey: '',
+  secretKey: ''
+}
+
 /** 每个大屏的运行时（状态 + 定时器 + 队列） */
 interface Runtime {
   state: SessionState
@@ -98,6 +106,7 @@ export function createMockClient(): ClientApi {
   const sessions = new Map<string, Runtime>()
   let settings: ModelSettings = { ...DEFAULT_SETTINGS }
   let dataSources: McpDataSource[] = DEFAULT_DATA_SOURCES.map((s) => ({ ...s }))
+  let publishConfig: PublishConfig = { ...DEFAULT_PUBLISH_CONFIG }
 
   /* ---------- 断线模拟（UX §7.3）：断线期间事件进缓冲，重连后按序补齐 ---------- */
   let disconnected = false
@@ -559,6 +568,15 @@ export function createMockClient(): ClientApi {
         message: `连接成功，发现 ${tools.length} 个可用工具`,
         detail: null
       }
+    },
+
+    // ---- 发布配置 ----
+    async getPublishConfig(): Promise<PublishConfig> {
+      // 返回拷贝，避免表单 v-model 直接改到引擎里的存档
+      return { ...publishConfig }
+    },
+    async savePublishConfig(config: PublishConfig): Promise<void> {
+      publishConfig = { ...config }
     },
 
     // ---- 事件订阅 ----
