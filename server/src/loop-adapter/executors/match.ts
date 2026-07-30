@@ -148,14 +148,10 @@ export class MatchExecutor implements NodeExecutor {
       }
     ]
 
-    // vision 可用：附参考图（首张）+ 各布局模板缩略图，做视觉比对
+    // vision 可用：只附用户参考图（首张）做视觉参考，不带模板缩略图（多图请求太慢）
     if (this.visionOk) {
       for (const url of attachments.slice(0, 1)) {
         content.push({ type: 'image_url', image_url: { url } })
-      }
-      for (const l of this.templates.templatesByType('layout')) {
-        const dataUrl = this.templates.templateImageDataUrl(this.templatesRoot, l.image.replace(/^\//, ''))
-        if (dataUrl) content.push({ type: 'image_url', image_url: { url: dataUrl } })
       }
     }
 
