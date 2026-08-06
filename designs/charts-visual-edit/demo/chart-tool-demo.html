@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>ChartTool 浏览器验证 · 图表生成能力</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: "PingFang SC", monospace; background: #0f1419; color: #e6edf3; padding: 20px; }
+  h1 { font-size: 18px; margin-bottom: 8px; color: #58a6ff; }
+  h2 { font-size: 14px; margin: 20px 0 10px; color: #8fb4e4; }
+  .sub { color: #6e7681; font-size: 12px; margin-bottom: 16px; }
+  pre { background: #0d1117; border: 1px solid #30363d; border-radius: 5px; padding: 12px;
+    font-size: 11px; overflow-x: auto; max-height: 300px; color: #cfe3ff; }
+  .ok { color: #2ee6a8; } .err { color: #ff4d5e; } .key { color: #37e0ff; }
+  .chart-box { background: #04102e; border: 1px solid rgba(58,120,230,.35); border-radius: 5px;
+    height: 280px; margin: 10px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { color: #8fb4e4; text-align: left; padding: 6px; border-bottom: 1px solid #21262d; }
+  td { padding: 6px; border-bottom: 1px solid #21262d; color: #cfe3ff; }
+  .badge { background: #1f6feb33; color: #58a6ff; padding: 1px 6px; border-radius: 3px; font-size: 10px; }
+</style>
+</head>
+<body>
+<h1>ChartTool 浏览器验证</h1>
+<p class="sub">模拟"图表生成任务"调用图表能力工具。每个步骤展示工具的真实输出。</p>
+
+<h2>① <span class="key">listCapabilities()</span> — 能力清单（LLM 据此决策）</h2>
+<pre id="caps"></pre>
+
+<h2>② <span class="key">recommendFields()</span> — 字段推荐（看数据 schema 推荐角色）</h2>
+<table id="recs"><tr><th>数据源</th><th>字段</th><th>说明</th><th>类型</th><th>适合角色</th><th>建议图型</th></tr></table>
+
+<h2>③ <span class="key">generate()</span> — 生成图表（自校验 + 适配器 + echarts 渲染）</h2>
+<div id="results"></div>
+
+<h2>④ 非法声明（字段不存在）→ 不渲染，返回错误</h2>
+<pre id="errCase"></pre>
+
+<script src="../echarts.min.js"></script>
+<script src="../themes/dark-dashboard.js"></script>
+<script src="./chart-validator.js"></script>
+<script src="./chart-adapters.js"></script>
+<script src="./chart-tool.js"></script>
+<script>
+var D = [
+  { source:'monitor', 用途:'集群资源总览', 数据:{ schema:{avg_cpu_usage:'CPU%',node_total:'节点数'}, meta:{default_chart:'stat_card'}, rows:[{avg_cpu_usage:51.4,node_total:128}] }},
+  { source:'monitor', 用途:'各业务线QPS对比', 数据:{ schema:{name:'业务线',qps:'每秒查询'}, meta:{default_chart:'bar'}, rows:[{name:'交易',qps:8420},{name:'账户',qps:6180},{name:'风控',qps:4520}] }},
+  { source:'monitor', 用途:'请求来源构成', 数据:{ schema:{channel:'渠道',ratio:'占比'}, meta:{default_chart:'pie'}, rows:[{channel:'APP',ratio:45},{channel:'WEB',ratio:30},{channel:'小程序',ratio:25}] }}
+]
+var T = window.ChartTool
+
+// ① 能力清单
+document.getElementById('caps').textContent = JSON.stringify(T.listCapabilities(), null, 2)
+
+// ② 字段推荐
+var recTable = document.getElementById('recs')
+D.forEach(function(item) {
+  var rec = T.recommendFields(item)
+  rec.fields.forEach(function(f, i) {
+    var tr = document.createElement('tr')
+    tr.innerHTML = (i === 0 ? '<td rowspan="'+rec.fields.length+'"><b>'+item.用途+'</b><br><span class="badge">'+rec.suggestedChart+'</span></td>' : '') +
+      '<td>'+f.name+'</td><td>'+f.desc+'</td><td>'+(f.isNumeric?'<span class="ok">数值</span>':'<span class="key">类目</span>')+'</td>'+
+      '<td>'+f.roles.join(', ')+'</td>' +
+      (i === 0 ? '<td rowspan="'+rec.fields.length+'">'+rec.suggestedChart+'</td>' : '')
+    recTable.appendChild(tr)
+  })
+})
+
+// ③ 生成图表（3 个合法 case）
+var resultsEl = document.getElementById('results')
+var cases = [
+  { title: 'stat_card（统计卡）', decl: { type:'stat_card', source:'集群资源总览', config:{valueField:'avg_cpu_usage',unit:'%',label:'平均CPU'} } },
+  { title: 'bar（柱状图）', decl: { type:'bar', source:'各业务线QPS对比', config:{categoryField:'name',valueFields:['qps'],seriesNames:['QPS']} } },
+  { title: 'pie（饼图）', decl: { type:'pie', source:'请求来源构成', config:{nameField:'channel',valueField:'ratio',donut:true} } }
+]
+cases.forEach(function(c, idx) {
+  var box = document.createElement('div')
+  box.className = 'chart-box'
+  box.id = 'chart-' + idx
+  resultsEl.appendChild(box)
+  // stat_card 的容器不同（工具填 innerHTML）
+  var container = document.createElement('div')
+  container.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center'
+  box.appendChild(container)
+
+  var r = T.generate(c.decl, D, { container: container })
+  var status = document.createElement('p')
+  status.innerHTML = '<b>'+c.title+'</b>: ' + (r.ok ? '<span class="ok">✓ 生成成功 ('+r.type+')</span>' : '<span class="err">✗ '+r.error+'</span>')
+  resultsEl.insertBefore(status, box)
+})
+
+// ④ 非法声明
+var badDecl = { type:'bar', source:'各业务线QPS对比', config:{categoryField:'瞎填的字段', valueFields:['qps']} }
+var badResult = T.generate(badDecl, D, { returnOption: true })
+document.getElementById('errCase').innerHTML =
+  '<span class="err">输入：' + JSON.stringify(badDecl) + '</span>\n\n' +
+  '结果：ok=' + badResult.ok + '\n' +
+  '错误：' + badResult.error + '\n' +
+  'issues（含正确 schema，给 LLM 修复）：\n' +
+  JSON.stringify(badResult.issues, null, 2).replace(/</g,'&lt;')
+</script>
+</body>
+</html>

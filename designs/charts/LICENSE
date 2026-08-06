@@ -1,0 +1,60 @@
+ECharts 资产包许可证汇总
+==========================
+
+本目录是一个第三方资产聚合包，各文件的许可证如下。
+使用、修改、分发时请同时遵守对应许可证条款。
+
+────────────────────────────────────────
+1. ECharts 核心
+────────────────────────────────────────
+文件：echarts.min.js
+来源：https://github.com/apache/echarts  (npm: echarts@5.5.1)
+许可证：Apache License, Version 2.0
+版权：Copyright (c) 2017, The Apache Software Foundation
+
+Apache-2.0 全文：http://www.apache.org/licenses/LICENSE-2.0
+
+────────────────────────────────────────
+2. ECharts-GL（3D 扩展）
+────────────────────────────────────────
+文件：echarts-gl.min.js
+来源：https://github.com/ecomfe/echarts-gl  (npm: echarts-gl@2.0.9)
+许可证：MIT License
+版权：Copyright (c) 2017-2024 echarts-gl contributors
+
+MIT 全文：
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+────────────────────────────────────────
+3. 地图 GeoJSON 数据
+────────────────────────────────────────
+文件：maps/china.js, maps/world.js, maps/province/*.js
+来源：https://github.com/apache/echarts  (npm: echarts@4.9.0/map/js/)
+许可证：Apache License, Version 2.0（随 echarts 分发）
+
+地图数据来源说明：
+  - 中国/省份地图边界数据：阿里云 DataV.GeoAtlas（公共可商用）
+  - echarts 官方将其整理为 registerMap 格式随库分发，声明可用于商业用途
+  - ECharts 5.x 起 map 数据不再随核心包发布，此处取自 4.9.0 官方包，与 5.x API 兼容
+
+参考：https://echarts.apache.org/zh/faq.html （地图数据使用说明）
+
+────────────────────────────────────────
+4. 项目自写部分
+────────────────────────────────────────
+文件：themes/dark-dashboard.js, SKILL.md, README.md, demo/*
+许可证：随 ai-dashboard 项目（MIT）
+
+  dark-dashboard 主题基于 ECharts registerTheme API 编写，未包含 echarts 源码片段。
+  demo/index.html 与 data.json 为原创范例代码。
+  SKILL.md / README.md 为原创文档。

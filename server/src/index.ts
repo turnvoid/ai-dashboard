@@ -4,6 +4,7 @@
  * 静态托管 /preview（构建产物）与 /covers（大屏封面）。
  */
 import path from 'node:path'
+import { existsSync } from 'node:fs'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { router } from './routes'
 import { boot } from './orchestrator'
@@ -39,6 +40,17 @@ app.use('/templates', express.static(path.join(dirs.root, 'templates')))
 app.use('/api/v1', router)
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }))
+
+/* 可选：托管 Web 前端构建产物（client/dist）。
+ * 仅当 WEB_CLIENT_DIR 指向一个存在的目录时启用，本地 dev / Electron 形态不设此变量 → 零影响。
+ * 用于「整个 Web 项目部署到一个进程」场景（如 CodeBox）：前端 SPA 与 API 同源同端口。
+ * SPA 用 hash 路由，无需 history fallback；这里只为根路径兜底返回 index.html。 */
+const webClientDir = process.env.WEB_CLIENT_DIR ? path.resolve(process.env.WEB_CLIENT_DIR) : ''
+if (webClientDir && existsSync(webClientDir)) {
+  app.use(express.static(webClientDir, { index: 'index.html' }))
+  // 根路径回 index.html（hash 路由下其它路径不会命中，这条只是兜底）
+  app.get('/', (_req, res) => res.sendFile(path.join(webClientDir, 'index.html')))
+}
 
 // 恢复数据（种入示例大屏 + 从 jsonl 恢复事件 seq）
 boot()

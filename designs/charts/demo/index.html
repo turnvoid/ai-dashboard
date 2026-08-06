@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECharts 大屏验证 Demo · dark-dashboard 主题</title>
+<!--
+  验证目标：echarts + dark-dashboard 主题能否还原「四角括号面板 / 飞线 / 呼吸点 / 暗色科技风」大屏感。
+  本文件与 echarts.min.js / dark-dashboard.js / china.js 同目录，离线可用。
+-->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; background: #02071a; overflow: hidden; font-family: "PingFang SC","Microsoft YaHei",sans-serif; }
+  /* 舞台：固定 1920×1080，外层等比缩放（照搬项目骨架） */
+  .viewport { width: 100%; position: relative; overflow: hidden; }
+  .stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0;
+    background: radial-gradient(1200px 600px at 30% 20%, rgba(43,139,255,.12), transparent),
+                radial-gradient(1000px 500px at 75% 80%, rgba(55,224,255,.08), transparent),
+                linear-gradient(180deg, #04102e 0%, #02071a 100%);
+    color: #cfe3ff;
+  }
+  /* 四角括号面板（照搬项目 panel 三件套） */
+  .panel {
+    position: absolute;
+    background: linear-gradient(180deg, rgba(43,139,255,.10), rgba(4,16,46,.45));
+    border: 1px solid rgba(58,120,230,.35);
+    padding: 14px 16px 10px;
+  }
+  .panel::before, .panel::after,
+  .panel > .br, .panel > .bl {
+    content: ""; position: absolute; width: 10px; height: 10px; border-color: #3fb4ff; border-style: solid; border-width: 0;
+  }
+  .panel::before { top: -1px; left: -1px; border-top-width: 2px; border-left-width: 2px; }
+  .panel::after  { top: -1px; right: -1px; border-top-width: 2px; border-right-width: 2px; }
+  .panel > .bl   { bottom: -1px; left: -1px; border-bottom-width: 2px; border-left-width: 2px; }
+  .panel > .br   { bottom: -1px; right: -1px; border-bottom-width: 2px; border-right-width: 2px; }
+  .panel-title {
+    font-size: 16px; font-weight: 700; color: #eaf6ff; letter-spacing: 2px;
+    padding-left: 10px; position: relative; margin-bottom: 8px;
+  }
+  .panel-title::before {
+    content: ""; position: absolute; left: 0; top: 2px; width: 4px; height: 14px;
+    background: #37e0ff; box-shadow: 0 0 6px #37e0ff; border-radius: 2px;
+  }
+  .chart { width: 100%; height: calc(100% - 30px); }
+  /* 顶部标题 */
+  .header { position: absolute; left: 0; top: 0; width: 1920px; height: 80px; text-align: center;
+            display: flex; align-items: center; justify-content: center; }
+  .header h1 {
+    font-size: 34px; font-weight: 800; letter-spacing: 6px;
+    background: linear-gradient(90deg, #eaf6ff, #7fc4ff); -webkit-background-clip: text;
+    background-clip: text; color: transparent;
+    text-shadow: 0 0 18px rgba(55,224,255,.35);
+  }
+  /* 指标条 */
+  .kpi-row { position: absolute; left: 40px; top: 80px; width: 1840px; height: 90px;
+             display: flex; gap: 16px; }
+  .kpi {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px;
+    font-size: 13px; color: #8fb4e4;
+  }
+  .kpi .num { font-family: "Bahnschrift","DIN Alternate",sans-serif; font-size: 30px; font-weight: 700;
+              color: #37e0ff; text-shadow: 0 0 10px rgba(55,224,255,.5); }
+  .kpi.warn .num { color: #ffb84d; text-shadow: 0 0 10px rgba(255,184,77,.5); }
+  /* 左中右三栏 —— 统一栅格基线，栏宽 460/880/460，栏间距 20，栏顶 190，栏底 1050 */
+  .col-left  { left: 40px;   width: 460px; }
+  .col-mid   { left: 520px;  width: 880px; }
+  .col-right { right: 40px;  width: 460px; }
+  /* 页脚标记 */
+  .footer-note { position: absolute; left: 40px; bottom: 8px; font-size: 11px; color: #5b6b85; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="viewport" id="vp">
+  <div class="stage" id="stage">
+
+    <div class="header"><h1>ECHARTS 大屏验证 · dark-dashboard</h1></div>
+
+    <div class="kpi-row" id="kpis"></div>
+
+    <!-- 左栏：折线 + 饼图（顶 190，间距 20） -->
+    <div class="panel col-left" style="top:190px;height:415px">
+      <span class="bl"></span><span class="br"></span>
+      <div class="panel-title">近7天 CPU / 内存趋势</div>
+      <div class="chart" id="chart-line"></div>
+    </div>
+    <div class="panel col-left" style="top:625px;height:425px">
+      <span class="bl"></span><span class="br"></span>
+      <div class="panel-title">请求来源构成</div>
+      <div class="chart" id="chart-pie"></div>
+    </div>
+
+    <!-- 中央：地图 + 飞线 + 呼吸点（顶 190，下接柱状，间距 20） -->
+    <div class="panel col-mid" style="top:190px;height:470px">
+      <span class="bl"></span><span class="br"></span>
+      <div class="panel-title">全国节点分布与流量走向</div>
+      <div class="chart" id="chart-map"></div>
+    </div>
+    <!-- 中央下：柱状图（顶 680，到 1050） -->
+    <div class="panel col-mid" style="top:680px;height:370px">
+      <span class="bl"></span><span class="br"></span>
+      <div class="panel-title">各业务线 QPS 对比</div>
+      <div class="chart" id="chart-bar"></div>
+    </div>
+
+    <!-- 右栏：仪表盘 + 告警（顶 190，间距 20） -->
+    <div class="panel col-right" style="top:190px;height:300px">
+      <span class="bl"></span><span class="br"></span>
+      <div class="panel-title">核心模块健康度</div>
+      <div class="chart" id="chart-gauge"></div>
+    </div>
+    <div class="panel col-right" style="top:510px;height:540px">
+      <span class="bl"></span><span class="br"></span>
+      <div class="panel-title">实时告警流水</div>
+      <div class="chart" id="chart-alarms"></div>
+    </div>
+
+    <div class="footer-note">离线自包含 demo · echarts.min.js + dark-dashboard.js + china.js · 无任何外部网络请求</div>
+  </div>
+</div>
+
+<!--
+  引用方式说明：
+  - demo 场景：资产在上一级（server/vendor/echarts/），故用 ../
+  - 生产接入后：echarts.min.js 会复制进大屏版本目录，与 index.html 同级，届时改回 ./
+-->
+<script src="../echarts.min.js"></script>
+<script src="../themes/dark-dashboard.js"></script>
+<script src="../maps/china.js"></script>
+
+<script>
+/* ============ 舞台等比缩放（照搬项目骨架逻辑） ============ */
+function fitStage() {
+  var vp = document.getElementById('vp')
+  var s = vp.clientWidth / 1920
+  var stage = document.getElementById('stage')
+  stage.style.transform = 'scale(' + s + ')'
+  vp.style.height = (1080 * s) + 'px'
+}
+fitStage()
+window.addEventListener('resize', fitStage)
+if (window.ResizeObserver) new ResizeObserver(fitStage).observe(document.body)
+
+/* ============ 数据加载器（与项目 coder.system.md 范式一致） ============ */
+async function loadData() {
+  // file:// 打开时 fetch data.json 会因 CORS 失败，降级用内联回退数据
+  try {
+    const res = await fetch('./data.json')
+    if (!res.ok) throw new Error('not ok')
+    return await res.json()
+  } catch (e) {
+    console.warn('[demo] fetch data.json 失败（可能是 file:// 打开），使用内联回退数据。', e)
+    return FALLBACK_DATA
+  }
+}
+
+;(async function main() {
+  const D = await loadData()
+  const TK = ['var(--color-primary)', '#37e0ff'] // 占位，主题已统一定色
+
+  // —— 顶部指标条 ——
+  const kpiData = D.find(x => x.用途.includes('总览')).数据.rows[0]
+  const kpis = [
+    { label: '平均 CPU', value: kpiData.avg_cpu_usage, unit: '%', warn: kpiData.avg_cpu_usage >= 80 },
+    { label: '平均内存', value: kpiData.avg_mem_usage, unit: '%', warn: kpiData.avg_mem_usage >= 80 },
+    { label: '节点总数', value: kpiData.node_total, unit: '', warn: false },
+    { label: '活跃告警', value: kpiData.alert_total, unit: '', warn: true }
+  ]
+  document.getElementById('kpis').innerHTML = kpis.map(k => `
+    <div class="panel kpi ${k.warn ? 'warn' : ''}">
+      <span class="bl"></span><span class="br"></span>
+      <div class="num">${k.value}<span style="font-size:14px;margin-left:2px">${k.unit}</span></div>
+      <div>${k.label}</div>
+    </div>`).join('')
+
+  // —— 折线图 ——
+  const lineD = D.find(x => x.用途.includes('趋势')).数据.rows
+  echarts.init(document.getElementById('chart-line'), 'dark-dashboard').setOption({
+    legend: { data: ['CPU', '内存'], top: 0, right: 0, textStyle: { color: '#8fb4e4' } },
+    grid: { left: 40, right: 20, top: 36, bottom: 28 },
+    xAxis: { type: 'category', data: lineD.map(r => r.day), boundaryGap: false },
+    yAxis: { type: 'value', max: 100 },
+    tooltip: { trigger: 'axis' },
+    series: [
+      {
+        name: 'CPU', type: 'line', smooth: true, data: lineD.map(r => r.cpu),
+        areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+          colorStops: [{ offset: 0, color: 'rgba(55,224,255,.35)' }, { offset: 1, color: 'rgba(55,224,255,0)' }] } },
+        markLine: { silent: true, symbol: 'none', lineStyle: { color: '#ff9d5c', type: 'dashed' },
+          data: [{ yAxis: 80, label: { formatter: '警戒 80%' } }] }
+      },
+      { name: '内存', type: 'line', smooth: true, data: lineD.map(r => r.mem) }
+    ]
+  })
+
+  // —— 饼图 ——
+  const pieD = D.find(x => x.用途.includes('构成')).数据.rows
+  echarts.init(document.getElementById('chart-pie'), 'dark-dashboard').setOption({
+    tooltip: { trigger: 'item' },
+    legend: { bottom: 0, textStyle: { color: '#8fb4e4' } },
+    series: [{
+      type: 'pie', radius: ['42%', '68%'], center: ['50%', '45%'],
+      avoidLabelOverlap: true,
+      itemStyle: { borderColor: '#04102e', borderWidth: 2 },
+      label: { color: '#cfe3ff' },
+      data: pieD.map(r => ({ name: r.channel, value: r.ratio }))
+    }]
+  })
+
+  // —— 柱状图 ——
+  const barD = D.find(x => x.用途.includes('QPS')).数据.rows
+  echarts.init(document.getElementById('chart-bar'), 'dark-dashboard').setOption({
+    grid: { left: 50, right: 20, top: 10, bottom: 28 },
+    xAxis: { type: 'category', data: barD.map(r => r.name) },
+    yAxis: { type: 'value' },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    series: [{
+      type: 'bar', data: barD.map(r => r.qps),
+      barWidth: '46%',
+      itemStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+        colorStops: [{ offset: 0, color: '#37e0ff' }, { offset: 1, color: '#1d6cff' }] } }
+    }]
+  })
+
+  // —— 仪表盘（一行三个） ——
+  const gaugeD = D.find(x => x.用途.includes('健康度')).数据.rows
+  const gaugeEl = document.getElementById('chart-gauge')
+  const gChart = echarts.init(gaugeEl, 'dark-dashboard')
+  gChart.setOption({
+    series: gaugeD.map((g, i) => ({
+      type: 'gauge', center: [[20, 60], [50, 60], [80, 60]][i], radius: '52%',
+      startAngle: 200, endAngle: -20,
+      min: 0, max: 100,
+      axisLine: { lineStyle: { width: 6, color: [
+        [0.6, '#ff4d5e'], [0.8, '#ffb84d'], [1, '#2ee6a8'] ] } },
+      progress: { show: true, width: 6 },
+      pointer: { length: '58%', width: 3, itemStyle: { color: '#37e0ff' } },
+      axisTick: { show: false }, splitLine: { length: 8, lineStyle: { color: '#7ea6d8' } },
+      axisLabel: { distance: 12, fontSize: 9, color: '#7ea6d8' },
+      detail: { valueAnimation: true, formatter: '{value}', fontSize: 18, color: '#cfe3ff', offsetCenter: [0, '32%'] },
+      title: { offsetCenter: [0, '58%'], fontSize: 11, color: '#8fb4e4' },
+      data: [{ value: g.health, name: g.module }]
+    }))
+  })
+
+  // —— 地图 + 飞线 + 呼吸点 ——
+  const topo = D.find(x => x.用途.includes('流量走向')).数据
+  const center = topo.center, nodes = topo.nodes
+  const mapChart = echarts.init(document.getElementById('chart-map'), 'dark-dashboard')
+  mapChart.setOption({
+    geo: {
+      map: 'china', roam: false, zoom: 1.2, center: [105, 36],
+      label: { show: false },
+      itemStyle: { areaColor: 'rgba(43,139,255,.10)', borderColor: 'rgba(55,224,255,.45)', borderWidth: 0.6 },
+      emphasis: { itemStyle: { areaColor: 'rgba(55,224,255,.22)' }, label: { color: '#cfe3ff' } }
+    },
+    series: [
+      // 飞线：从总控到各节点
+      {
+        type: 'lines', coordinateSystem: 'geo', zlevel: 2,
+        effect: { show: true, period: 4, trailLength: 0.4, symbol: 'arrow', symbolSize: 6, color: '#37e0ff' },
+        lineStyle: { color: '#37e0ff', width: 1, opacity: 0.5, curveness: 0.3 },
+        data: nodes.map(n => ({ coords: [center.coord, n.coord] }))
+      },
+      // 呼吸涟漪点：各节点
+      {
+        type: 'effectScatter', coordinateSystem: 'geo', zlevel: 3,
+        rippleEffect: { period: 3, scale: 4, brushType: 'stroke' },
+        symbolSize: function (v) { return Math.max(6, v / 12) },
+        itemStyle: { color: '#37e0ff', shadowBlur: 10, shadowColor: '#37e0ff' },
+        label: { show: true, formatter: '{b}', position: 'right', color: '#cfe3ff', fontSize: 11 },
+        data: nodes.map(n => ({ name: n.name, value: [...n.coord, n.value] }))
+      },
+      // 总控中心点
+      {
+        type: 'scatter', coordinateSystem: 'geo', zlevel: 4,
+        symbolSize: 14, itemStyle: { color: '#ff9d5c', shadowBlur: 12, shadowColor: '#ff9d5c' },
+        label: { show: true, formatter: center.name, position: 'right', color: '#ffb84d', fontSize: 12, fontWeight: 700 },
+        data: [{ value: [...center.coord, 0] }]
+      }
+    ]
+  })
+
+  // —— 告警流水（表格） ——
+  const alarms = [
+    { time: '14:32:08', level: '危', node: 'prod-db-03', msg: 'CPU 持续 > 90% 达 5 分钟' },
+    { time: '14:28:51', level: '警', node: 'gateway-12', msg: 'P99 延迟 480ms 超阈值' },
+    { time: '14:20:33', level: '警', node: 'redis-cache-07', msg: '内存使用率 85%' },
+    { time: '14:15:09', level: '危', node: 'pay-svc-02', msg: '接口 5xx 错误率 2.1%' },
+    { time: '14:02:47', level: '正常', node: 'mq-broker-01', msg: '消费积压已恢复' },
+    { time: '13:55:12', level: '警', node: 'cdn-edge-09', msg: '回源率上升至 18%' },
+    { time: '13:41:30', level: '正常', node: 'k8s-node-21', msg: 'Pod 重调度完成' }
+  ]
+  const alarmEl = document.getElementById('chart-alarms')
+  const levelColor = { '危': '#ff4d5e', '警': '#ffb84d', '正常': '#2ee6a8' }
+  alarmEl.innerHTML = `
+    <table style="width:100%;border-collapse:collapse;font-size:12px;color:#cfe3ff">
+      <thead><tr style="color:#8fb4e4;border-bottom:1px solid rgba(127,166,216,.25)">
+        <th style="text-align:left;padding:6px 4px;font-weight:400">时间</th>
+        <th style="text-align:left;padding:6px 4px;font-weight:400">级别</th>
+        <th style="text-align:left;padding:6px 4px;font-weight:400">节点</th>
+        <th style="text-align:left;padding:6px 4px;font-weight:400">内容</th>
+      </tr></thead>
+      <tbody>
+        ${alarms.map((a, i) => `
+          <tr style="border-bottom:1px solid rgba(127,166,216,.10);${i % 2 ? 'background:rgba(30,70,160,.08)' : ''}">
+            <td style="padding:7px 4px;color:#7ea6d8;font-family:Bahnschrift,sans-serif">${a.time}</td>
+            <td style="padding:7px 4px"><span style="color:${levelColor[a.level]};font-weight:700">● ${a.level}</span></td>
+            <td style="padding:7px 4px">${a.node}</td>
+            <td style="padding:7px 4px;color:#8fb4e4">${a.msg}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`
+
+  console.log('[demo] 所有图表渲染完成')
+})()
+</script>
+
+<!-- file:// 回退数据：fetch 失败时用，保证双击 html 也能看到效果 -->
+<script>
+window.FALLBACK_DATA = [
+  { 用途: "集群资源总览", kind: "metric", 数据: { rows: [{ avg_cpu_usage: 51.4, avg_mem_usage: 67.2, node_total: 128, alert_total: 7 }] } },
+  { 用途: "近7天CPU趋势", kind: "metric", 数据: { rows: [
+    { day: "周一", cpu: 42, mem: 58 }, { day: "周二", cpu: 55, mem: 62 }, { day: "周三", cpu: 48, mem: 60 },
+    { day: "周四", cpu: 71, mem: 68 }, { day: "周五", cpu: 83, mem: 74 }, { day: "周六", cpu: 65, mem: 70 },
+    { day: "周日", cpu: 51, mem: 67 }
+  ] } },
+  { 用途: "各业务线QPS对比", kind: "metric", 数据: { rows: [
+    { name: "交易", qps: 8420 }, { name: "账户", qps: 6180 }, { name: "风控", qps: 4520 },
+    { name: "营销", qps: 3360 }, { name: "清算", qps: 2140 }, { name: "对账", qps: 980 }
+  ] } },
+  { 用途: "请求来源构成", kind: "metric", 数据: { rows: [
+    { channel: "移动端", ratio: 46 }, { channel: "Web端", ratio: 28 }, { channel: "开放API", ratio: 16 }, { channel: "小程序", ratio: 10 }
+  ] } },
+  { 用途: "核心模块健康度", kind: "metric", 数据: { rows: [
+    { module: "网关", health: 99.2 }, { module: "数据库", health: 94.5 }, { module: "缓存", health: 88.1 }
+  ] } },
+  { 用途: "全国节点分布与流量走向", kind: "topology", 数据: {
+    center: { name: "北京总控", coord: [116.4, 39.9] },
+    nodes: [
+      { name: "上海", coord: [121.47, 31.23], value: 92 }, { name: "广州", coord: [113.27, 23.13], value: 88 },
+      { name: "成都", coord: [104.07, 30.67], value: 65 }, { name: "西安", coord: [108.95, 34.27], value: 52 },
+      { name: "武汉", coord: [114.31, 30.59], value: 70 }, { name: "哈尔滨", coord: [126.64, 45.75], value: 38 }
+    ]
+  } }
+]
+</script>
+</body>
+</html>

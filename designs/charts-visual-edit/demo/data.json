@@ -1,0 +1,247 @@
+[
+  {
+    "source": "monitor",
+    "用途": "集群资源总览",
+    "kind": "metric",
+    "数据": {
+      "schema": {
+        "avg_cpu_usage": "平均CPU%",
+        "avg_mem_usage": "平均内存%",
+        "node_total": "节点总数",
+        "alert_total": "告警数"
+      },
+      "meta": {
+        "unit": "",
+        "default_chart": "stat_card"
+      },
+      "rows": [
+        {
+          "avg_cpu_usage": 51.4,
+          "avg_mem_usage": 67.2,
+          "node_total": 128,
+          "alert_total": 7
+        }
+      ]
+    }
+  },
+  {
+    "source": "monitor",
+    "用途": "近7天CPU趋势",
+    "kind": "metric",
+    "数据": {
+      "schema": {
+        "day": "日期",
+        "cpu": "CPU%",
+        "mem": "内存%"
+      },
+      "meta": {
+        "unit": "%",
+        "default_chart": "line"
+      },
+      "rows": [
+        {
+          "day": "周一",
+          "cpu": 42,
+          "mem": 58
+        },
+        {
+          "day": "周二",
+          "cpu": 55,
+          "mem": 62
+        },
+        {
+          "day": "周三",
+          "cpu": 48,
+          "mem": 60
+        },
+        {
+          "day": "周四",
+          "cpu": 71,
+          "mem": 68
+        },
+        {
+          "day": "周五",
+          "cpu": 83,
+          "mem": 74
+        },
+        {
+          "day": "周六",
+          "cpu": 65,
+          "mem": 70
+        },
+        {
+          "day": "周日",
+          "cpu": 51,
+          "mem": 67
+        }
+      ]
+    }
+  },
+  {
+    "source": "monitor",
+    "用途": "各业务线QPS对比",
+    "kind": "metric",
+    "数据": {
+      "schema": {
+        "name": "业务线",
+        "qps": "每秒查询"
+      },
+      "meta": {
+        "unit": "",
+        "default_chart": "bar"
+      },
+      "rows": [
+        {
+          "name": "交易",
+          "qps": 8420
+        },
+        {
+          "name": "账户",
+          "qps": 6180
+        },
+        {
+          "name": "风控",
+          "qps": 4520
+        },
+        {
+          "name": "营销",
+          "qps": 3360
+        },
+        {
+          "name": "清算",
+          "qps": 2140
+        },
+        {
+          "name": "对账",
+          "qps": 980
+        }
+      ]
+    }
+  },
+  {
+    "source": "monitor",
+    "用途": "请求来源构成",
+    "kind": "metric",
+    "数据": {
+      "schema": {
+        "channel": "渠道",
+        "ratio": "占比%"
+      },
+      "meta": {
+        "unit": "%",
+        "default_chart": "pie"
+      },
+      "rows": [
+        {
+          "channel": "移动端",
+          "ratio": 46
+        },
+        {
+          "channel": "Web端",
+          "ratio": 28
+        },
+        {
+          "channel": "开放API",
+          "ratio": 16
+        },
+        {
+          "channel": "小程序",
+          "ratio": 10
+        }
+      ]
+    }
+  },
+  {
+    "source": "monitor",
+    "用途": "核心模块健康度",
+    "kind": "metric",
+    "数据": {
+      "schema": {
+        "module": "模块",
+        "health": "健康度%"
+      },
+      "meta": {
+        "unit": "%",
+        "default_chart": "gauge"
+      },
+      "rows": [
+        {
+          "module": "网关",
+          "health": 99.2
+        },
+        {
+          "module": "数据库",
+          "health": 94.5
+        },
+        {
+          "module": "缓存",
+          "health": 88.1
+        }
+      ]
+    }
+  },
+  {
+    "source": "monitor",
+    "用途": "全国节点分布与流量走向",
+    "kind": "topology",
+    "数据": {
+      "center": {
+        "name": "北京总控",
+        "coord": [
+          116.4,
+          39.9
+        ]
+      },
+      "nodes": [
+        {
+          "name": "上海",
+          "coord": [
+            121.47,
+            31.23
+          ],
+          "value": 92
+        },
+        {
+          "name": "广州",
+          "coord": [
+            113.27,
+            23.13
+          ],
+          "value": 88
+        },
+        {
+          "name": "成都",
+          "coord": [
+            104.07,
+            30.67
+          ],
+          "value": 65
+        },
+        {
+          "name": "西安",
+          "coord": [
+            108.95,
+            34.27
+          ],
+          "value": 52
+        },
+        {
+          "name": "武汉",
+          "coord": [
+            114.31,
+            30.59
+          ],
+          "value": 70
+        },
+        {
+          "name": "哈尔滨",
+          "coord": [
+            126.64,
+            45.75
+          ],
+          "value": 38
+        }
+      ]
+    }
+  }
+]

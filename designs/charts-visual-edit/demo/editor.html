@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>ECharts 可视化编辑 · 元素选取预览修改</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<div class="app">
+  <!-- 左：大屏预览（iframe）-->
+  <div class="preview-wrap">
+    <div class="preview-bar">
+      <span class="badge">ECharts 版</span>
+      <span class="hint">鼠标移到图表/KPI 上 → 点击选中 → 右侧改 option → 应用</span>
+      <span class="live-tip" id="liveTip">数据每 3 秒刷新</span>
+    </div>
+    <div class="preview-scroller">
+      <iframe id="preview" src="index.html" sandbox="allow-scripts allow-same-origin"></iframe>
+    </div>
+  </div>
+
+  <!-- 右：编辑面板 -->
+  <aside class="editor">
+    <header class="editor-head">
+      <h2>Option 编辑器</h2>
+      <span class="status" id="status">未选中</span>
+    </header>
+
+    <div class="editor-body" id="editorBody">
+      <div class="empty" id="emptyState">
+        <p>👈 点击左侧大屏的任意 ECharts 图表或 KPI 数值</p>
+        <p class="muted">本 demo 基于 ECharts 方案（designs/charts）：<br>
+          • 点图表 → 读 <code>getOption()</code> → 改 option → <code>setOption()</code> 重画<br>
+          • 点 KPI → 改 data-field 值<br>
+          • 无需 transform pipeline（ECharts 自带 dataset）</p>
+      </div>
+    </div>
+
+    <footer class="editor-foot">
+      <button id="btnUndo" disabled>撤销</button>
+      <button id="btnRefresh" class="primary">立即刷新数据</button>
+    </footer>
+  </aside>
+</div>
+<!-- chart-tool.js（聚合 adapters + validator，editor.js 用它的 migrate/validate）-->
+<script src="./chart-validator.js"></script>
+<script src="./chart-adapters.js"></script>
+<script src="./chart-tool.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

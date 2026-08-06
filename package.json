@@ -18,7 +18,8 @@
     "dev:client": "npm --prefix client run electron:dev",
     "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck",
     "smoke": "npm --prefix server run smoke",
-    "build": "npm --prefix server run build && npm --prefix client run build"
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "publish:codebox": "node scripts/publish-codebox.mjs"
   },
   "keywords": [
     "ai",

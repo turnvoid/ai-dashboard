@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>图表声明校验工具 · 给 LLM 的反馈演示</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: "PingFang SC", monospace; background: #0f1419; color: #e6edf3; padding: 20px; }
+  h1 { font-size: 18px; margin-bottom: 16px; color: #58a6ff; }
+  h2 { font-size: 14px; margin: 20px 0 10px; color: #8fb4e4; }
+  .layout { display: flex; gap: 20px; }
+  .col { flex: 1; }
+  textarea { width: 100%; height: 220px; background: #0d1117; border: 1px solid #30363d; border-radius: 5px;
+    color: #e6edf3; padding: 10px; font-family: "SF Mono", Consolas, monospace; font-size: 11px; resize: vertical; }
+  button { padding: 8px 16px; background: #238636; border: 0; border-radius: 5px; color: #fff; cursor: pointer;
+    font-size: 13px; margin: 10px 0; }
+  button:hover { background: #2ea043; }
+  button.test-btn { background: #1f6feb; font-size: 12px; padding: 6px 12px; margin: 4px; }
+  button.test-btn:hover { background: #388bfd; }
+  .result { background: #0d1117; border: 1px solid #30363d; border-radius: 5px; padding: 12px; min-height: 200px; }
+  .issue { background: #161b22; border-left: 3px solid #ff4d5e; padding: 10px 12px; margin-bottom: 10px; border-radius: 3px; }
+  .issue.ok { border-left-color: #2ee6a8; }
+  .issue .title { font-weight: 600; color: #ff4d5e; font-size: 13px; margin-bottom: 6px; }
+  .issue.ok .title { color: #2ee6a8; }
+  .issue .detail { color: #8b949e; font-size: 12px; margin-bottom: 6px; }
+  .issue .expected { background: #04102e; padding: 6px 8px; border-radius: 3px; font-family: monospace; font-size: 11px; color: #37e0ff; }
+  .issue .expected .label { color: #8fb4e4; }
+  .tests { margin: 12px 0; }
+  .note { font-size: 11px; color: #6e7681; margin-top: 8px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<h1>图表声明校验工具（chart-validator.js）</h1>
+<p style="color:#8b949e;font-size:13px;margin-bottom:16px;">
+  模拟 check 节点：LLM 产出 HTML 后立即校验，失败返回错误 + 正确 schema 给 LLM 修复。
+</p>
+
+<div class="layout">
+  <div class="col">
+    <h2>① HTML 产物（模拟 LLM 输出）</h2>
+    <textarea id="html"></textarea>
+    <button id="btnValidate">校验</button>
+    <div class="tests">
+      <button class="test-btn" data-case="correct">✓ 正确样例</button>
+      <button class="test-btn" data-case="wrongType">✗ 未知图表类型</button>
+      <button class="test-btn" data-case="wrongSource">✗ 数据源找不到</button>
+      <button class="test-btn" data-case="wrongField">✗ 字段不存在</button>
+      <button class="test-btn" data-case="missingField">✗ 缺必填字段</button>
+      <button class="test-btn" data-case="wrongType2">✗ 数值字段类型错</button>
+    </div>
+  </div>
+
+  <div class="col">
+    <h2>② 校验结果（给 LLM 的反馈 / check 的 issueIds）</h2>
+    <div class="result" id="result"><span style="color:#6e7681;">点「校验」或选一个测试用例</span></div>
+    <h2>③ 给 repair 节点的 LLM 文本</h2>
+    <div class="result" id="llmText" style="min-height:80px;"><span style="color:#6e7681;">校验失败时这里生成修复指令</span></div>
+  </div>
+</div>
+
+<p class="note">
+  <b>时机</b>：B 时机（生成后、渲染前）。挂 check 节点，和 validateHtml + vision 审查并列。<br>
+  <b>反馈</b>：校验失败 → issueIds（含正确 schema）→ repair 节点带 schema 修 config。<br>
+  <b>纯函数</b>：无副作用，check / repair / 前端编辑器都能调。
+</p>
+
+<script src="./chart-validator.js"></script>
+<script>
+var CASES = {
+  correct: `<div data-region="chart-bar" data-chart="bar" data-source="各业务线QPS对比"
+  data-config='{"categoryField":"name","valueFields":["qps"],"seriesNames":["QPS"]}'>
+  <div class="chart"></div>
+</div>`,
+  wrongType: `<div data-region="chart-x" data-chart="histogram" data-source="各业务线QPS对比"
+  data-config='{"categoryField":"name","valueFields":["qps"]}'>
+  <div class="chart"></div>
+</div>`,
+  wrongSource: `<div data-region="chart-x" data-chart="bar" data-source="不存在的数据源"
+  data-config='{"categoryField":"name","valueFields":["qps"]}'>
+  <div class="chart"></div>
+</div>`,
+  wrongField: `<div data-region="chart-bar" data-chart="bar" data-source="各业务线QPS对比"
+  data-config='{"categoryField":"business_name","valueFields":["throughput"]}'>
+  <div class="chart"></div>
+</div>`,
+  missingField: `<div data-region="chart-pie" data-chart="pie" data-source="请求来源构成"
+  data-config='{"nameField":"channel"}'>
+  <div class="chart"></div>
+</div>`,
+  wrongType2: `<div data-region="chart-bar" data-chart="bar" data-source="各业务线QPS对比"
+  data-config='{"categoryField":"name","valueFields":["name"]}'>
+  <div class="chart"></div>
+</div>`
+}
+
+var D = [
+  { source: "monitor", 用途: "各业务线QPS对比", 数据: {
+    schema: { name: "业务线", qps: "每秒查询" },
+    rows: [{name:"交易",qps:8420},{name:"账户",qps:6180}] }},
+  { source: "monitor", 用途: "请求来源构成", 数据: {
+    schema: { channel: "渠道", ratio: "占比" },
+    rows: [{channel:"APP",ratio:45},{channel:"WEB",ratio:30}] }}
+]
+
+var htmlEl = document.getElementById('html')
+var resultEl = document.getElementById('result')
+var llmTextEl = document.getElementById('llmText')
+
+document.querySelectorAll('.test-btn').forEach(function(btn) {
+  btn.onclick = function() {
+    htmlEl.value = CASES[btn.dataset.case]
+    doValidate()
+  }
+})
+document.getElementById('btnValidate').onclick = doValidate
+
+function doValidate() {
+  var html = htmlEl.value.trim()
+  if (!html) { resultEl.innerHTML = '<span style="color:#ff4d5e;">请输入 HTML</span>'; return }
+  var issues = ChartValidator.validate(html, D)
+  if (!issues.length) {
+    resultEl.innerHTML = '<div class="issue ok"><div class="title">✓ 校验通过</div><div class="detail">所有图表声明符合适配器规则，可安全渲染。</div></div>'
+    llmTextEl.innerHTML = '<span style="color:#2ee6a8;">无需修复</span>'
+    return
+  }
+  resultEl.innerHTML = issues.map(function(iss) {
+    var exp = ''
+    if (iss.expected) {
+      exp = '<div class="expected"><span class="label">期望（给 LLM 修复用）：</span><br>' +
+        Object.keys(iss.expected).map(function(k) {
+          return '  ' + k + ': ' + JSON.stringify(iss.expected[k])
+        }).join('<br>') + '</div>'
+    }
+    return '<div class="issue"><div class="title">' + iss.title + '</div>' +
+      '<div class="detail">' + iss.detail + '</div>' + exp + '</div>'
+  }).join('')
+  var llmText = ChartValidator.formatForLlm(issues)
+  llmTextEl.innerHTML = '<pre style="white-space:pre-wrap;font-size:11px;color:#37e0ff;">' +
+    llmText.replace(/</g,'&lt;') + '</pre>'
+}
+
+// 默认加载正确样例
+htmlEl.value = CASES.correct
+doValidate()
+</script>
+</body>
+</html>
